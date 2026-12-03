@@ -1,7 +1,7 @@
-
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../data/people_api.dart';
+import '../data/settings_store.dart';
 import '../models/person.dart';
 
 sealed class PeopleState {
@@ -13,9 +13,10 @@ final class PeopleLoading extends PeopleState {
 }
 
 final class PeopleError extends PeopleState {
-  const PeopleError(this.message);
+  const PeopleError(this.message, {required this.seed});
 
   final String message;
+  final String seed;
 }
 
 final class PeopleLoaded extends PeopleState {
@@ -33,15 +34,24 @@ final class PeopleLoaded extends PeopleState {
 }
 
 class PeopleCubit extends Cubit<PeopleState> {
-  PeopleCubit(this._api) : super(const PeopleLoading());
+  PeopleCubit(this._api, this._settingsStore)
+      : super(const PeopleLoading());
 
   final PeopleApi _api;
+  final SettingsStore _settingsStore;
 
-  Future<void> load({String seed = 'lab12'}) async {
+  Future<void> load({String? seed}) async {
+    final currentSeed = seed ?? await _settingsStore.getSeed();
+
     emit(const PeopleLoading());
 
     try {
-      final page = await _api.getPeople(seed: seed);
+      final settings = _settingsStore;
+      final page = await _api.getPeople(
+        seed: currentSeed,
+        results: settings.pageSize,
+        nats: settings.nationalities,
+      );
 
       if (isClosed) return;
 
@@ -52,7 +62,7 @@ class PeopleCubit extends Cubit<PeopleState> {
       ));
     } on ApiException catch (e) {
       if (!isClosed) {
-        emit(PeopleError(e.message));
+        emit(PeopleError(e.message, seed: currentSeed));
       }
     }
   }
@@ -60,9 +70,7 @@ class PeopleCubit extends Cubit<PeopleState> {
   Future<void> loadMore() async {
     final current = state;
 
-    if (current is! PeopleLoaded || current.loadingMore) {
-      return;
-    }
+    if (current is! PeopleLoaded || current.loadingMore) return;
 
     emit(PeopleLoaded(
       current.people,
@@ -75,6 +83,8 @@ class PeopleCubit extends Cubit<PeopleState> {
       final next = await _api.getPeople(
         seed: current.seed,
         page: current.page + 1,
+        results: _settingsStore.pageSize,
+        nats: _settingsStore.nationalities,
       );
 
       if (isClosed) return;
@@ -96,9 +106,8 @@ class PeopleCubit extends Cubit<PeopleState> {
   }
 
   Future<void> refresh() async {
-    final newSeed =
-        DateTime.now().millisecondsSinceEpoch.toString();
-
+    final newSeed = DateTime.now().millisecondsSinceEpoch.toString();
+    await _settingsStore.setSeed(newSeed);
     await load(seed: newSeed);
   }
 }

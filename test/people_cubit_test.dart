@@ -1,4 +1,3 @@
-
 import 'dart:convert';
 import 'dart:io';
 
@@ -6,32 +5,35 @@ import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
-import '../lib/cubit/people_cubit.dart';
-import '../lib/data/people_api.dart';
+import 'package:people_book/cubit/people_cubit.dart';
+import 'package:people_book/data/people_api.dart';
+import 'package:people_book/data/settings_store.dart';
 
-void main() {
-  final fixture = File('test/fixtures/people.json')
-      .readAsStringSync();
+void main() async {
+  TestWidgetsFlutterBinding.ensureInitialized();
 
-  group('PeopleCubit tests', () {
-    blocTest<PeopleCubit, PeopleState>(
-      'load emits loading and loaded states',
-      build: () {
-        final client = MockClient((request) async {
-          return http.Response(
-            jsonEncode(jsonDecode(fixture)),
-            200,
-          );
-        });
+  SharedPreferences.setMockInitialValues({});
+  final prefs = await SharedPreferences.getInstance();
+  final settingsStore = SettingsStore(prefs);
 
-        return PeopleCubit(PeopleApi(client: client));
-      },
-      act: (cubit) => cubit.load(),
-      expect: () => [
-        isA<PeopleLoading>(),
-        isA<PeopleLoaded>(),
-      ],
-    );
-  });
+  final fixture = File('test/fixtures/people.json').readAsStringSync();
+
+  blocTest<PeopleCubit, PeopleState>(
+    'loads people successfully',
+    build: () {
+      final client = MockClient((request) async {
+        return http.Response(fixture, 200);
+      });
+
+      final api = PeopleApi(client: client);
+      return PeopleCubit(api, settingsStore);
+    },
+    act: (cubit) => cubit.load(seed: 'lab12'),
+    expect: () => [
+      isA<PeopleLoading>(),
+      isA<PeopleLoaded>(),
+    ],
+  );
 }
