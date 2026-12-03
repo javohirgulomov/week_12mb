@@ -8,10 +8,14 @@ class PersonTile extends StatelessWidget {
     super.key,
     required this.person,
     required this.onTap,
+    required this.isFavourite,
+    required this.onFavouriteTap,
   });
 
   final Person person;
   final VoidCallback onTap;
+  final bool isFavourite;
+  final VoidCallback onFavouriteTap;
 
   @override
   Widget build(BuildContext context) {
@@ -34,6 +38,14 @@ class PersonTile extends StatelessWidget {
       title: Text(person.fullName),
       subtitle: Text(
         '${person.city}, ${person.country} · ${person.nat}',
+      ),
+      trailing: IconButton(
+        onPressed: onFavouriteTap,
+        icon: Icon(
+          isFavourite ? Icons.star : Icons.star_border,
+          color: isFavourite ? Colors.amber : null,
+        ),
+        tooltip: isFavourite ? 'Remove favourite' : 'Add favourite',
       ),
     );
   }
