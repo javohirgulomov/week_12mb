@@ -1,0 +1,28 @@
+
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+
+Future<void> main() async {
+  final uri = Uri.https('randomuser.me', '/api/1.4/', {
+    'results': '3',
+    'seed': 'lab12',
+  });
+
+  final response = await http.get(uri);
+
+  print('Status code: ${response.statusCode}');
+
+  final json = jsonDecode(response.body) as Map<String, dynamic>;
+  final people = json['results'] as List;
+
+  print('Number of people: ${people.length}');
+
+  for (final person in people) {
+    print(
+      '${person['name']['first']}: '
+      '${person['location']['postcode'].runtimeType}',
+    );
+  }
+
+  print('API information: ${json['info']}');
+}
